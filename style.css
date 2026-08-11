@@ -1,0 +1,470 @@
+:root {
+  --color-bg: #f4f6f8;
+  --color-card: #ffffff;
+  --color-border: #e0e4e8;
+  --color-text: #1f2933;
+  --color-muted: #6b7684;
+  --color-primary: #2f6fed;
+  --color-primary-dark: #1f52b8;
+  --color-danger: #d64545;
+  --color-error: #d64545;
+  --color-success: #2fa84f;
+  --radius: 10px;
+
+  /* 圓餅圖配色，與姊妹專案「財務記帳」完全相同，兩個 App 視覺一致 */
+  --chart-color-0: #2a9d5c;
+  --chart-color-1: #e0a72a;
+  --chart-color-2: #d64545;
+  --chart-color-3: #4a7fd6;
+  --chart-color-4: #8a5fd6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  background: var(--color-bg);
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+header {
+  padding: 20px 16px 8px;
+  text-align: center;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 8px 16px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.card {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+}
+
+.card h2 {
+  margin: 0 0 14px;
+  font-size: 1.15rem;
+}
+
+.field {
+  margin-bottom: 14px;
+}
+
+.field label {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+  margin-bottom: 4px;
+}
+
+input[type="date"],
+input[type="month"],
+input[type="number"],
+select {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font-size: 1rem;
+  background: #fff;
+  color: var(--color-text);
+}
+
+input:focus,
+select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+.error {
+  color: var(--color-error);
+  font-size: 0.82rem;
+  margin: 4px 0 0;
+  min-height: 1em;
+}
+
+.hint {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  margin: 4px 0 0;
+  font-style: italic;
+}
+
+.preview {
+  font-size: 0.92rem;
+  color: var(--color-muted);
+  margin: 0 0 14px;
+}
+
+/* 超出標準值的紅字標示（血壓、BMI）。刻意放在 .preview／input[type=number] 之後，
+   確保 source order 讓這裡的規則在同等 specificity 時勝出。 */
+.flag-abnormal {
+  color: var(--color-danger);
+  font-weight: 700;
+}
+
+.input-abnormal {
+  color: var(--color-danger);
+  font-weight: 700;
+  border-color: var(--color-danger);
+}
+
+.form-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 20px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+#submit-btn,
+#vitals-submit-btn,
+#height-save-btn,
+#export-excel-btn,
+#rollover-export-btn {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+#submit-btn:hover,
+#vitals-submit-btn:hover,
+#height-save-btn:hover,
+#export-excel-btn:hover,
+#rollover-export-btn:hover {
+  background: var(--color-primary-dark);
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--color-muted);
+  border: 1px solid var(--color-border);
+}
+
+button.secondary:hover {
+  background: var(--color-bg);
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* 跨月匯出提醒橫幅（沿用姊妹專案「財務記帳」樣式）*/
+.card.banner {
+  background: #fffaf0;
+  border-color: #e7c47a;
+}
+
+.card.banner p {
+  margin: 0 0 10px;
+}
+
+/* Records list */
+.day-group {
+  border-bottom: 1px solid var(--color-border);
+  padding: 10px 0;
+}
+
+.day-group:last-child {
+  border-bottom: none;
+}
+
+.day-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.day-header .day-total {
+  font-weight: 400;
+  color: var(--color-muted);
+  font-size: 0.88rem;
+}
+
+.record-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-size: 0.95rem;
+}
+
+.record-info {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.record-info .type-label {
+  min-width: 4.5em;
+}
+
+.record-info .amount {
+  color: var(--color-text);
+}
+
+.record-info .kcal {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.record-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.record-actions button {
+  padding: 4px 10px;
+  font-size: 0.82rem;
+  font-weight: 400;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--color-muted);
+}
+
+.record-actions button:hover {
+  background: var(--color-bg);
+}
+
+.record-actions button.delete-btn:hover {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.empty-state {
+  color: var(--color-muted);
+  text-align: center;
+  padding: 24px 0;
+  font-size: 0.95rem;
+}
+
+/* 每日健康紀錄列表 */
+#vitals-list .type-label {
+  min-width: 6.2em;
+  font-variant-numeric: tabular-nums;
+}
+
+.vital-item {
+  color: var(--color-text);
+  font-size: 0.88rem;
+}
+
+/* Weekly goal card */
+.week-range {
+  font-size: 0.9rem;
+  color: var(--color-muted);
+  margin-bottom: 10px;
+}
+
+.goal-progress-track {
+  background: var(--color-bg);
+  border-radius: 8px;
+  overflow: hidden;
+  height: 22px;
+  border: 1px solid var(--color-border);
+}
+
+.goal-progress-fill {
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: 8px 0 0 8px;
+  min-width: 2px;
+  transition: width 0.3s ease;
+}
+
+.goal-progress-track.goal-met .goal-progress-fill {
+  background: var(--color-success);
+  border-radius: 8px;
+}
+
+.goal-progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+  margin-top: 6px;
+}
+
+/* Monthly summary */
+.month-field {
+  max-width: 220px;
+}
+
+.subsection-title {
+  margin: 18px 0 8px;
+  font-size: 1rem;
+}
+
+.chart-note {
+  font-size: 0.78rem;
+  color: var(--color-muted);
+  margin: 0 0 10px;
+}
+
+.bar-chart.weekly .bar-label {
+  width: 7.5em;
+}
+
+.bar-chart.weekly .bar-value {
+  width: 6.5em;
+  line-height: 1.25;
+}
+
+.bar-subvalue {
+  font-size: 0.75rem;
+}
+
+.bar-fill.goal-met {
+  background: var(--color-success);
+}
+
+/* 多系列健康趨勢折線圖。
+   注意：線條/文字顏色是由 app.js 的 TREND_SERIES 以 SVG presentation attribute 直接寫在 markup 上，
+   不在這裡定義——因為同一份 SVG 要序列化成獨立檔案再轉 PNG 嵌進 Excel，
+   那時候完全吃不到這支 style.css。這裡只負責版面。 */
+.trend-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-top: 6px;
+}
+
+/* Pie / donut chart（自姊妹專案「財務記帳」移植）*/
+.pie-chart-svg {
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+  display: block;
+  margin: 0 auto 12px;
+}
+
+.pie-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pie-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.pie-legend-label {
+  flex: 1;
+  color: var(--color-text);
+}
+
+.pie-legend-value {
+  color: var(--color-muted);
+}
+
+.pie-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.pie-color-0, .pie-segment.pie-color-0 { background: var(--chart-color-0); stroke: var(--chart-color-0); }
+.pie-color-1, .pie-segment.pie-color-1 { background: var(--chart-color-1); stroke: var(--chart-color-1); }
+.pie-color-2, .pie-segment.pie-color-2 { background: var(--chart-color-2); stroke: var(--chart-color-2); }
+.pie-color-3, .pie-segment.pie-color-3 { background: var(--chart-color-3); stroke: var(--chart-color-3); }
+.pie-color-4, .pie-segment.pie-color-4 { background: var(--chart-color-4); stroke: var(--chart-color-4); }
+
+table.summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 18px;
+}
+
+table.summary-table th,
+table.summary-table td {
+  text-align: left;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.92rem;
+}
+
+table.summary-table th {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+table.summary-table tr.total-row td {
+  font-weight: 700;
+  border-bottom: none;
+  border-top: 2px solid var(--color-border);
+}
+
+.bar-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+}
+
+.bar-row .bar-label {
+  width: 4.5em;
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+
+.bar-track {
+  flex: 1;
+  background: var(--color-bg);
+  border-radius: 4px;
+  overflow: hidden;
+  height: 16px;
+}
+
+.bar-fill {
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: 4px;
+  min-width: 2px;
+}
+
+.bar-row .bar-value {
+  width: 5em;
+  flex-shrink: 0;
+  text-align: right;
+  color: var(--color-muted);
+}

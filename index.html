@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>運動紀錄</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#2f6fed">
+</head>
+<body>
+  <header>
+    <h1>運動紀錄</h1>
+  </header>
+
+  <main>
+    <div class="card banner hidden" id="rollover-banner">
+      <p id="rollover-banner-text"></p>
+      <div class="form-actions">
+        <button type="button" id="rollover-export-btn">匯出報表</button>
+        <button type="button" class="secondary" id="rollover-later-btn">稍後</button>
+        <button type="button" class="secondary" id="rollover-never-btn">不再提醒</button>
+      </div>
+    </div>
+
+    <section class="card" id="profile-section">
+      <h2>個人設定</h2>
+      <div class="field">
+        <label for="height-cm">身高 (cm)</label>
+        <input type="number" id="height-cm" min="0" max="300" step="0.1" placeholder="請輸入身高">
+        <p class="hint" id="height-hint"></p>
+      </div>
+      <div class="form-actions">
+        <button type="button" id="height-save-btn">儲存身高</button>
+      </div>
+    </section>
+
+    <section class="card" id="form-section">
+      <h2 id="form-title">新增紀錄</h2>
+      <form id="record-form" novalidate>
+        <input type="hidden" id="record-id" value="">
+
+        <div class="field">
+          <label for="date">日期</label>
+          <input type="date" id="date" required>
+          <p class="error" id="error-date"></p>
+        </div>
+
+        <div class="field">
+          <label for="type">運動類型</label>
+          <select id="type" required></select>
+        </div>
+
+        <div class="field">
+          <label for="amount">數量 (<span id="unit-label"></span>)</label>
+          <input type="number" id="amount" min="0" step="any" placeholder="請輸入數量">
+          <p class="error" id="error-amount"></p>
+        </div>
+
+        <div class="field">
+          <label for="calories">熱量 (大卡)</label>
+          <input type="number" id="calories" min="0" step="any" placeholder="請自行輸入消耗熱量">
+          <p class="hint">熱量改為手動登入，不再自動換算。</p>
+          <p class="error" id="error-calories"></p>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" id="submit-btn">儲存</button>
+          <button type="button" id="cancel-btn" class="secondary hidden">取消</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" id="list-section">
+      <h2>每日運動紀錄</h2>
+      <div id="records-list"></div>
+    </section>
+
+    <section class="card" id="vitals-form-section">
+      <h2 id="vitals-form-title">新增／更新每日健康紀錄</h2>
+      <form id="vitals-form" novalidate>
+        <input type="hidden" id="vitals-editing-date" value="">
+
+        <div class="field">
+          <label for="vitals-date">日期</label>
+          <input type="date" id="vitals-date" required>
+          <p class="error" id="vitals-error-date"></p>
+        </div>
+
+        <div class="field">
+          <label for="vitals-weight">體重 (kg)</label>
+          <input type="number" id="vitals-weight" min="0" step="0.1" placeholder="請輸入體重">
+          <p class="hint" id="vitals-hint"></p>
+        </div>
+
+        <div class="field">
+          <label for="vitals-systolic">收縮壓 (mmHg，標準 &lt; 120)</label>
+          <input type="number" id="vitals-systolic" min="0" step="1" placeholder="每次量測後輸入">
+        </div>
+
+        <div class="field">
+          <label for="vitals-diastolic">舒張壓 (mmHg，標準 &lt; 80)</label>
+          <input type="number" id="vitals-diastolic" min="0" step="1" placeholder="每次量測後輸入">
+        </div>
+
+        <p class="error" id="vitals-error-values"></p>
+        <p class="preview" id="vitals-bmi-preview"></p>
+
+        <div class="form-actions">
+          <button type="submit" id="vitals-submit-btn">儲存</button>
+          <button type="button" id="vitals-cancel-btn" class="secondary hidden">取消</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" id="vitals-list-section">
+      <h2>每日健康紀錄</h2>
+      <div id="vitals-list"></div>
+    </section>
+
+    <section class="card" id="weekly-goal-section">
+      <h2>本週目標</h2>
+      <div id="weekly-goal-content"></div>
+    </section>
+
+    <section class="card" id="summary-section">
+      <h2>月度總結</h2>
+      <div class="field month-field">
+        <label for="month-picker">選擇月份</label>
+        <input type="month" id="month-picker">
+      </div>
+      <div id="summary-content"></div>
+    </section>
+
+    <section class="card" id="export-section">
+      <h2>匯出本月 Excel 報表</h2>
+      <p class="hint">產出所選月份的健康／運動報表（含體重、收縮壓、舒張壓、BMI 折線圖），並開啟分享選單，可選 Gmail 寄給 jack09092001@gmail.com。若裝置不支援分享，會改為直接下載，再自行以附件寄出。</p>
+      <div class="form-actions">
+        <button type="button" id="export-excel-btn">產出並分享 Excel</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="vendor/exceljs.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
