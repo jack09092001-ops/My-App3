@@ -2,7 +2,7 @@
 
 // 更新任何 app 檔案後，記得把版本號 +1，否則已安裝的使用者會繼續吃到舊快取。
 const CACHE_PREFIX = 'workout-tracker-';
-const CACHE_NAME = `${CACHE_PREFIX}v4`;
+const CACHE_NAME = `${CACHE_PREFIX}v5`;
 const APP_SHELL = [
   './',
   './index.html',

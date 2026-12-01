@@ -1326,7 +1326,7 @@ function parseGarminMinutes(v) {
 function mapGarminType(raw) {
   const t = String(raw || '').toLowerCase();
   const has = (...words) => words.some((w) => t.includes(w));
-  const isRide = has('cycl', 'bik', 'ride', '騎', '自行車', '單車', '腳踏車');
+  const isRide = has('cycl', 'bik', 'ride', '騎', '自行車', '單車', '腳踏車', '公路車', '登山車', '礫石車');
   if (has('spin', '飛輪') || (isRide && has('indoor', 'virtual', '室內', '虛擬', 'trainer', '訓練台'))) return 'spinBike';
   if (isRide) return 'roadBike';
   if (has('run', '跑')) return 'jogging';
@@ -1396,38 +1396,58 @@ function importGarminCsv(file) {
     const parsed = rows.slice(1).map((r) => garminRowToRecord(r, cols)).filter(Boolean);
     const sync = loadGarminSync();
     const records = loadRecords();
-    const existing = new Set(records.filter((r) => r.garminKey).map((r) => r.garminKey));
+    const existingByKey = new Map(records.filter((r) => r.garminKey).map((r) => [r.garminKey, r]));
     const ignored = new Set(sync.ignoredKeys);
     const seen = new Set();
-    const fresh = parsed.filter((p) => {
-      if (existing.has(p.garminKey) || ignored.has(p.garminKey) || seen.has(p.garminKey)) return false;
+    const fresh = [];
+    const corrections = []; // 已匯入、使用者沒改過、但這次解析結果不同（例如對應規則修正後）→ 以新結果更新
+    parsed.forEach((p) => {
+      if (ignored.has(p.garminKey) || seen.has(p.garminKey)) return;
       seen.add(p.garminKey);
-      return true;
+      const old = existingByKey.get(p.garminKey);
+      if (!old) {
+        fresh.push(p);
+        return;
+      }
+      const untouched = old.updatedAt === old.createdAt;
+      const differs = old.type !== p.type || old.amount !== p.amount || old.calories !== p.calories;
+      if (untouched && differs) corrections.push({ old, p });
     });
-    const skipped = parsed.length - fresh.length;
+    const skipped = parsed.length - fresh.length - corrections.length;
 
-    if (fresh.length === 0) {
+    if (fresh.length === 0 && corrections.length === 0) {
       garminMessage = `檔案中 ${parsed.length} 筆活動都已匯入過（或曾被你刪除），沒有新增。`;
       renderGarminCard();
       window.alert(garminMessage);
       return;
     }
-    if (!window.confirm(`找到 ${fresh.length} 筆新活動${skipped ? `（另有 ${skipped} 筆已匯入過，會略過）` : ''}，要匯入嗎？`)) return;
+    const parts = [];
+    if (fresh.length) parts.push(`${fresh.length} 筆新活動`);
+    if (corrections.length) parts.push(`${corrections.length} 筆先前匯入的活動需要更正（你手動改過的不會動）`);
+    if (!window.confirm(`找到 ${parts.join('、')}${skipped ? `，另有 ${skipped} 筆已匯入過會略過` : ''}，要匯入嗎？`)) return;
 
     const now = new Date().toISOString();
     fresh.forEach((p) => {
       records.push({ id: generateId(), ...p, source: 'garmin', createdAt: now, updatedAt: now });
     });
+    corrections.forEach(({ old, p }) => {
+      Object.assign(old, { date: p.date, type: p.type, amount: p.amount, calories: p.calories, title: p.title });
+      // createdAt 與 updatedAt 一起更新，保持「未被使用者修改」的狀態，下次規則再調整時仍可被更正
+      old.createdAt = now;
+      old.updatedAt = now;
+    });
     saveRecords(records);
 
     const missingCalories = fresh.filter((p) => !p.calories).length;
     sync.lastImportAt = now;
-    sync.lastResult = `新增 ${fresh.length} 筆`;
+    sync.lastResult = [fresh.length ? `新增 ${fresh.length} 筆` : '', corrections.length ? `更正 ${corrections.length} 筆` : '']
+      .filter(Boolean)
+      .join('、');
     saveGarminSync(sync);
     garminMessage = missingCalories ? `其中 ${missingCalories} 筆沒有熱量資料，請在月曆中點選補上。` : '';
 
     // 跳到最新一筆活動所在的月份，方便確認
-    const latest = fresh.map((p) => p.date).sort().pop();
+    const latest = fresh.concat(corrections.map((c) => c.p)).map((p) => p.date).sort().pop();
     selectedDay = null;
     if (monthOf(latest) !== selectedMonth) setSelectedMonth(monthOf(latest));
     else renderAll();
