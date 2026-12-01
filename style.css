@@ -11,12 +11,6 @@
   --color-success: #2fa84f;
   --radius: 10px;
 
-  /* 圓餅圖配色，與姊妹專案「財務記帳」完全相同，兩個 App 視覺一致 */
-  --chart-color-0: #2a9d5c;
-  --chart-color-1: #e0a72a;
-  --chart-color-2: #d64545;
-  --chart-color-3: #4a7fd6;
-  --chart-color-4: #8a5fd6;
 }
 
 * {
@@ -76,6 +70,8 @@ main {
 input[type="date"],
 input[type="month"],
 input[type="number"],
+input[type="text"],
+input[type="password"],
 select {
   width: 100%;
   padding: 9px 10px;
@@ -149,7 +145,9 @@ button:disabled {
 #vitals-submit-btn,
 #height-save-btn,
 #export-excel-btn,
-#rollover-export-btn {
+#backup-export-btn,
+#rollover-export-btn,
+button.primary {
   background: var(--color-primary);
   color: #fff;
 }
@@ -158,8 +156,235 @@ button:disabled {
 #vitals-submit-btn:hover,
 #height-save-btn:hover,
 #export-excel-btn:hover,
-#rollover-export-btn:hover {
+#backup-export-btn:hover,
+#rollover-export-btn:hover,
+button.primary:hover {
   background: var(--color-primary-dark);
+}
+
+/* 兩欄並排的欄位（血壓、睡眠／飲水），手機窄螢幕自動換行 */
+.field-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.field-row .field {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+/* ── 分頁列 ── */
+.tab-bar {
+  display: flex;
+  max-width: 640px;
+  margin: 14px auto 0;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.tab-btn {
+  flex: 1;
+  background: transparent;
+  color: var(--color-muted);
+  border-radius: 999px;
+  padding: 8px 12px;
+}
+
+.tab-btn.active {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.tab-btn:not(.active):hover {
+  background: var(--color-bg);
+}
+
+/* ── 運動月曆 ── */
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.cal-header h2 {
+  margin: 0;
+  text-align: center;
+  flex: 1;
+}
+
+.cal-nav {
+  padding: 4px 14px;
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+
+.type-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+  margin-bottom: 10px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-bar {
+  width: 16px;
+  height: 5px;
+  border-radius: 3px;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cal-weekday {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  padding-bottom: 2px;
+}
+
+.cal-cell {
+  min-height: 58px;
+  min-width: 0;
+}
+
+.cal-day {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 4px;
+  background: var(--color-bg);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-weight: 400;
+  font-size: 0.82rem;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.cal-day:hover {
+  border-color: var(--color-border);
+}
+
+.cal-day.is-today .cal-date {
+  background: var(--color-primary);
+  color: #fff;
+  border-radius: 999px;
+  padding: 0 6px;
+  align-self: flex-start;
+  font-weight: 700;
+}
+
+.cal-day.is-selected {
+  border-color: var(--color-primary);
+  background: #eaf1fe;
+}
+
+.cal-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cal-bar {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+}
+
+.cal-more {
+  font-size: 0.68rem;
+  color: var(--color-muted);
+  line-height: 1;
+}
+
+.day-detail {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.day-detail .form-actions {
+  margin-top: 8px;
+}
+
+.type-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.record-info .type-dot + .type-label {
+  min-width: 4em;
+}
+
+.source-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #fc4c02;
+  border: 1px solid #fc4c02;
+  border-radius: 4px;
+  padding: 0 5px;
+}
+
+.record-title {
+  font-size: 0.8rem;
+  color: var(--color-muted);
+  flex-basis: 100%;
+  padding-left: 16px;
+}
+
+.empty-state.small {
+  padding: 8px 0;
+}
+
+table.summary-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+table.summary-table tr.is-zero td {
+  color: var(--color-muted);
+}
+
+@media (max-width: 420px) {
+  .card {
+    padding: 16px 14px;
+  }
+
+  .cal-cell {
+    min-height: 48px;
+  }
+
+  .cal-day {
+    padding: 3px;
+    font-size: 0.75rem;
+  }
+
+  .record-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
 }
 
 button.secondary {
@@ -241,6 +466,8 @@ button.secondary:hover {
 .record-actions {
   display: flex;
   gap: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .record-actions button {
@@ -397,11 +624,7 @@ button.secondary:hover {
   flex-shrink: 0;
 }
 
-.pie-color-0, .pie-segment.pie-color-0 { background: var(--chart-color-0); stroke: var(--chart-color-0); }
-.pie-color-1, .pie-segment.pie-color-1 { background: var(--chart-color-1); stroke: var(--chart-color-1); }
-.pie-color-2, .pie-segment.pie-color-2 { background: var(--chart-color-2); stroke: var(--chart-color-2); }
-.pie-color-3, .pie-segment.pie-color-3 { background: var(--chart-color-3); stroke: var(--chart-color-3); }
-.pie-color-4, .pie-segment.pie-color-4 { background: var(--chart-color-4); stroke: var(--chart-color-4); }
+/* 圓餅圖各段顏色改由 app.js 依 EXERCISE_TYPES.color 內嵌，與月曆色條一致 */
 
 table.summary-table {
   width: 100%;
