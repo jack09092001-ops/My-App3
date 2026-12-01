@@ -1,7 +1,7 @@
 'use strict';
 
 // ── 運動類型設定 ───────────────────────────────────────────────
-// 熱量由使用者手動輸入（大卡）或由 Strava 同步帶入，此表只負責標籤、單位與月曆色條顏色。
+// 熱量由使用者手動輸入（大卡）或由 Garmin CSV 匯入帶入，此表只負責標籤、單位與月曆色條顏色。
 // 舊版的 kcalPerUnit 自動換算係數已整組移除，請勿再加回來。
 // 物件的鍵順序 = 下拉選單、圖例、彙總表的顯示順序。
 const EXERCISE_TYPES = {
@@ -18,11 +18,10 @@ const VITALS_STORAGE_KEY = 'daily_vitals_v1';
 const PROFILE_STORAGE_KEY = 'user_profile_v1';
 const LEGACY_WEIGHT_STORAGE_KEY = 'daily_weights_v1'; // 僅供一次性搬移，之後不再寫入
 const LAST_BACKUP_STORAGE_KEY = 'workout_last_backup_v1';
-const STRAVA_AUTH_STORAGE_KEY = 'strava_auth_v1'; // 金鑰與 token：刻意不放進備份
-const STRAVA_SYNC_STORAGE_KEY = 'strava_sync_v1'; // 同步進度與「使用者刪掉、不要再加回來」的清單
+const GARMIN_SYNC_STORAGE_KEY = 'garmin_sync_v1'; // 匯入紀錄與「使用者刪掉、不要再加回來」的清單
 const UI_TAB_STORAGE_KEY = 'workout_ui_tab_v1';
 const BACKUP_APP_ID = 'workout-tracker';
-const BACKUP_KEYS = [STORAGE_KEY, VITALS_STORAGE_KEY, PROFILE_STORAGE_KEY, STRAVA_SYNC_STORAGE_KEY];
+const BACKUP_KEYS = [STORAGE_KEY, VITALS_STORAGE_KEY, PROFILE_STORAGE_KEY, GARMIN_SYNC_STORAGE_KEY];
 
 const WEEKLY_GOAL_KCAL = 2500;
 
@@ -38,15 +37,6 @@ const WATER_MAX = 2500;
 
 const RECIPIENT_EMAIL_HINT = 'jack09092001@gmail.com';
 
-// Strava
-const STRAVA_AUTHORIZE_URL = 'https://www.strava.com/oauth/authorize';
-const STRAVA_TOKEN_URL = 'https://www.strava.com/oauth/token';
-const STRAVA_API_BASE = 'https://www.strava.com/api/v3';
-const STRAVA_AUTO_SYNC_INTERVAL_SEC = 60 * 60; // 開 App 時距上次同步超過 1 小時才自動同步
-const STRAVA_RESYNC_OVERLAP_SEC = 7 * 24 * 60 * 60; // 往回多抓 7 天，接住晚上傳的活動（靠 stravaId 去重）
-const STRAVA_MAX_DETAIL_FETCH = 40; // 單次同步最多逐筆查熱量的次數，避免撞到 Strava 的 100 次／15 分鐘限制
-const STRAVA_RIDE_TYPES = ['Ride', 'MountainBikeRide', 'GravelRide', 'EBikeRide', 'EMountainBikeRide', 'Velomobile'];
-const STRAVA_RUN_TYPES = ['Run', 'TrailRun', 'VirtualRun'];
 
 // 折線圖尺寸與系列設定。
 // 注意：顏色刻意寫死在這裡、以 SVG presentation attribute 輸出，而不是走 CSS class，
@@ -103,7 +93,7 @@ function loadRecords() {
       ...r,
       amount: typeof r.amount === 'number' && isFinite(r.amount) ? r.amount : null,
       calories: typeof r.calories === 'number' && isFinite(r.calories) ? r.calories : 0,
-      source: r.source === 'strava' ? 'strava' : 'manual', // 舊資料沒有 source → 手動
+      source: r.source === 'garmin' ? 'garmin' : 'manual', // 舊資料沒有 source → 手動
     }));
 }
 
@@ -279,13 +269,8 @@ const typeLegendEl = $('type-legend');
 const monthTotalsTitle = $('month-totals-title');
 const monthTotalsEl = $('month-totals');
 
-const stravaStatusEl = $('strava-status');
-const stravaSetupEl = $('strava-setup');
-const stravaClientIdInput = $('strava-client-id');
-const stravaClientSecretInput = $('strava-client-secret');
-const stravaConnectBtn = $('strava-connect-btn');
-const stravaSyncBtn = $('strava-sync-btn');
-const stravaDisconnectBtn = $('strava-disconnect-btn');
+const garminStatusEl = $('garmin-status');
+const garminImportInput = $('garmin-import-input');
 
 const vitalsForm = $('vitals-form');
 const vitalsFormTitle = $('vitals-form-title');
@@ -464,10 +449,10 @@ function enterEditMode(record) {
   amountInput.value = record.amount === null ? '' : record.amount;
   caloriesInput.value = record.calories;
   updateUnitLabel();
-  formTitle.textContent = record.source === 'strava' ? '編輯紀錄（Strava）' : '編輯紀錄';
+  formTitle.textContent = record.source === 'garmin' ? '編輯紀錄（Garmin）' : '編輯紀錄';
   submitBtn.textContent = '更新';
   cancelBtn.classList.remove('hidden');
-  recordSourceHint.classList.toggle('hidden', record.source !== 'strava');
+  recordSourceHint.classList.toggle('hidden', record.source !== 'garmin');
   clearRecordErrors();
   $('form-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -486,9 +471,9 @@ function validateForm() {
     valid = false;
   }
 
-  // Strava 帶進來的紀錄（例如重訓）可能沒有數量，允許留空；手動紀錄必填
+  // Garmin 匯入的紀錄（例如肌力訓練）可能沒有數量，允許留空；手動紀錄必填
   const editing = editingRecord();
-  const amountOptional = editing && editing.source === 'strava';
+  const amountOptional = editing && editing.source === 'garmin';
   const amount = parseFloat(amountInput.value);
   if (amountInput.value === '' ? !amountOptional : !isFinite(amount) || amount <= 0) {
     errorAmount.textContent = '請輸入大於 0 的數量';
@@ -499,7 +484,7 @@ function validateForm() {
   if (caloriesInput.value === '' || !isFinite(calories) || calories < 0) {
     errorCalories.textContent = '請輸入熱量（大卡）';
     valid = false;
-  } else if (calories === 0 && !(editing && editing.source === 'strava')) {
+  } else if (calories === 0 && !(editing && editing.source === 'garmin')) {
     errorCalories.textContent = '請輸入大於 0 的熱量（大卡）';
     valid = false;
   }
@@ -522,7 +507,7 @@ function handleSubmit(e) {
   if (editingId) {
     const idx = records.findIndex((r) => r.id === editingId);
     if (idx !== -1) {
-      // 保留 source / stravaId；同步只新增沒見過的 stravaId，不會覆蓋使用者改過的紀錄
+      // 保留 source / garminKey；匯入只新增沒見過的 garminKey，不會覆蓋使用者改過的紀錄
       records[idx] = { ...records[idx], date, type, amount, calories, updatedAt: now };
     }
   } else {
@@ -542,12 +527,11 @@ function deleteRecord(id) {
   if (!target) return;
   if (!window.confirm(`確定要刪除 ${target.date} 的「${typeDef(target.type).label}」紀錄嗎？`)) return;
 
-  // 刪掉的 Strava 紀錄要記下來，否則下次同步又會被加回來
-  if (target.stravaId) {
-    const sync = loadStravaSync();
-    const sid = String(target.stravaId);
-    if (!sync.ignoredIds.includes(sid)) sync.ignoredIds.push(sid);
-    saveStravaSync(sync);
+  // 刪掉的 Garmin 紀錄要記下來，否則下次匯入同一份 CSV 又會被加回來
+  if (target.garminKey) {
+    const sync = loadGarminSync();
+    if (!sync.ignoredKeys.includes(target.garminKey)) sync.ignoredKeys.push(target.garminKey);
+    saveGarminSync(sync);
   }
 
   saveRecords(records.filter((r) => r.id !== id));
@@ -627,7 +611,7 @@ function renderDayDetail() {
     ? list
         .map((r) => {
           const def = typeDef(r.type);
-          const badge = r.source === 'strava' ? '<span class="source-badge">Strava</span>' : '';
+          const badge = r.source === 'garmin' ? '<span class="source-badge">Garmin</span>' : '';
           const title = r.title ? `<span class="record-title">${escapeHtml(r.title)}</span>` : '';
           return `
             <div class="record-row">
@@ -1243,293 +1227,213 @@ function renderHealthSummary() {
     ${svg}`;
 }
 
-// ── Strava 同步 ───────────────────────────────────────────────
-// 純前端、沒有後端：用使用者自己在 Strava 建立的 API 應用（Client ID / Secret），
-// 金鑰與 token 只存在本機 localStorage，不寫進 repo、也不放進備份檔。
-function loadStravaAuth() {
-  const a = readJsonKey(STRAVA_AUTH_STORAGE_KEY);
-  return a && typeof a === 'object' ? a : {};
-}
-
-function saveStravaAuth(auth) {
-  localStorage.setItem(STRAVA_AUTH_STORAGE_KEY, JSON.stringify(auth));
-}
-
-function loadStravaSync() {
-  const s = readJsonKey(STRAVA_SYNC_STORAGE_KEY) || {};
+// ── Garmin Connect CSV 匯入 ──────────────────────────────────────
+// Strava API 自 2026/6 起個人使用也需付費訂閱；Garmin 個人 API 不允許瀏覽器直接呼叫（無 CORS），
+// 純前端 PWA 只能走「Garmin Connect 網頁匯出活動 CSV → 本 App 匯入」。
+// 欄位名稱與活動類型會依 Garmin 介面語言而不同，因此一律用關鍵字比對（中英文都收）。
+function loadGarminSync() {
+  const s = readJsonKey(GARMIN_SYNC_STORAGE_KEY) || {};
   return {
-    lastSyncAt: isNum(s.lastSyncAt) ? s.lastSyncAt : null, // epoch 秒
+    lastImportAt: typeof s.lastImportAt === 'string' ? s.lastImportAt : null,
     lastResult: typeof s.lastResult === 'string' ? s.lastResult : '',
-    ignoredIds: Array.isArray(s.ignoredIds) ? s.ignoredIds.map(String) : [],
+    ignoredKeys: Array.isArray(s.ignoredKeys) ? s.ignoredKeys.map(String) : [],
   };
 }
 
-function saveStravaSync(sync) {
-  localStorage.setItem(STRAVA_SYNC_STORAGE_KEY, JSON.stringify(sync));
+function saveGarminSync(sync) {
+  localStorage.setItem(GARMIN_SYNC_STORAGE_KEY, JSON.stringify(sync));
 }
 
-function isStravaConnected(auth) {
-  const a = auth || loadStravaAuth();
-  return Boolean(a.refreshToken && a.clientId && a.clientSecret);
+// 最小 CSV 解析：支援雙引號包住的欄位、欄位內逗號／換行、"" 跳脫，以及 UTF-8 BOM。
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  const s = text.replace(/^﻿/, '');
+  for (let i = 0; i < s.length; i += 1) {
+    const c = s[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (s[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else inQuotes = false;
+      } else field += c;
+    } else if (c === '"') inQuotes = true;
+    else if (c === ',') {
+      row.push(field);
+      field = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && s[i + 1] === '\n') i += 1;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else field += c;
+  }
+  if (field !== '' || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows.filter((r) => r.some((v) => v.trim() !== ''));
 }
 
-function stravaRedirectUri() {
-  return `${location.origin}${location.pathname}`;
+const GARMIN_COLUMNS = {
+  type: ['activity type', '活動類型', '活動類別', '活動種類'],
+  date: ['date', '日期', 'start time', '開始時間'],
+  title: ['title', '標題', '名稱'],
+  distance: ['distance', '距離'],
+  calories: ['calories', '卡路里', '熱量'],
+  time: ['time', '時間', 'total time', '總時間', 'moving time', '移動時間', 'elapsed time'],
+};
+
+function findColumn(headers, names) {
+  const norm = headers.map((h) => h.trim().toLowerCase());
+  for (const n of names) {
+    const idx = norm.indexOf(n);
+    if (idx !== -1) return idx;
+  }
+  for (const n of names) {
+    const idx = norm.findIndex((h) => h.startsWith(n));
+    if (idx !== -1) return idx;
+  }
+  return -1;
 }
 
-let stravaSyncing = false;
-let stravaMessage = '';
+// "1,234.5" → 1234.5；"--"、空白 → null
+function parseGarminNumber(v) {
+  if (v === undefined || v === null) return null;
+  const cleaned = String(v).replace(/,/g, '').trim();
+  if (!cleaned || cleaned === '--') return null;
+  const n = parseFloat(cleaned);
+  return isFinite(n) ? n : null;
+}
 
-function renderStravaCard() {
-  const auth = loadStravaAuth();
-  const sync = loadStravaSync();
-  const connected = isStravaConnected(auth);
+// "01:02:03" / "45:10" / "45:10.5" → 分鐘
+function parseGarminMinutes(v) {
+  if (!v) return null;
+  const parts = String(v).trim().split(':').map(Number);
+  if (parts.some((p) => !isFinite(p))) return null;
+  let sec = 0;
+  parts.forEach((p) => {
+    sec = sec * 60 + p;
+  });
+  return sec > 0 ? Math.round(sec / 60) : null;
+}
 
-  stravaSetupEl.classList.toggle('hidden', connected);
-  stravaConnectBtn.classList.toggle('hidden', connected);
-  stravaSyncBtn.classList.toggle('hidden', !connected);
-  stravaDisconnectBtn.classList.toggle('hidden', !connected);
-  stravaSyncBtn.disabled = stravaSyncing;
-  stravaSyncBtn.textContent = stravaSyncing ? '同步中…' : '立即同步';
+// Garmin 活動類型 → App 運動類型（與原 Strava 規則一致：室內／虛擬騎乘→飛輪，戶外騎乘→公路車，跑步→慢跑，肌力→壺鈴有氧）
+function mapGarminType(raw) {
+  const t = String(raw || '').toLowerCase();
+  const has = (...words) => words.some((w) => t.includes(w));
+  const isRide = has('cycl', 'bik', 'ride', '騎', '自行車', '單車', '腳踏車');
+  if (has('spin', '飛輪') || (isRide && has('indoor', 'virtual', '室內', '虛擬', 'trainer', '訓練台'))) return 'spinBike';
+  if (isRide) return 'roadBike';
+  if (has('run', '跑')) return 'jogging';
+  if (has('strength', '肌力', '重訓', '重量訓練', 'kettlebell', '壺鈴')) return 'kettlebell';
+  return 'other';
+}
 
-  if (!connected && document.activeElement !== stravaClientIdInput) stravaClientIdInput.value = auth.clientId || '';
+function garminRowToRecord(row, cols) {
+  const get = (k) => (cols[k] === -1 ? '' : (row[cols[k]] || '').trim());
+  const dateRaw = get('date');
+  const m = dateRaw.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (!m) return null;
+  const date = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  const rawType = get('type');
+  const type = mapGarminType(rawType);
+  const km = parseGarminNumber(get('distance'));
+  const minutes = parseGarminMinutes(get('time'));
 
+  let amount = null;
+  if (type === 'spinBike' || type === 'roadBike' || type === 'jogging') amount = km && km > 0 ? Math.round(km * 100) / 100 : null;
+  else if (type === 'other') amount = minutes;
+
+  return {
+    date,
+    type,
+    amount,
+    calories: Math.round(parseGarminNumber(get('calories')) || 0),
+    title: (get('title') || rawType).slice(0, 80),
+    // CSV 沒有活動 ID，用「開始時間（到秒）」當去重鍵——不含類型文字，
+    // 這樣 Garmin 介面切換中英文後匯出的同一筆活動也不會重複。日期欄若沒有時間，才補上時長與距離。
+    garminKey: /\d:\d/.test(dateRaw) ? dateRaw : `${dateRaw}|${get('time')}|${get('distance')}`,
+  };
+}
+
+let garminMessage = '';
+
+function renderGarminCard() {
+  const sync = loadGarminSync();
   const lines = [];
-  if (connected) {
-    lines.push(`已連結 Strava${auth.athleteName ? `（${auth.athleteName}）` : ''}。`);
-    lines.push(
-      sync.lastSyncAt
-        ? `上次同步：${new Date(sync.lastSyncAt * 1000).toLocaleString('zh-Hant-TW')}${sync.lastResult ? `，${sync.lastResult}` : ''}`
-        : '尚未同步過。'
-    );
-    lines.push('開啟 App 時若距上次同步超過 1 小時會自動同步；同步進來的紀錄可在月曆中編輯或刪除。');
-  } else {
-    lines.push('尚未連結 Strava。');
-  }
-  if (stravaMessage) lines.push(stravaMessage);
-  stravaStatusEl.textContent = lines.join(' ');
+  lines.push(
+    sync.lastImportAt
+      ? `上次匯入：${new Date(sync.lastImportAt).toLocaleString('zh-Hant-TW')}${sync.lastResult ? `，${sync.lastResult}` : ''}`
+      : '尚未匯入過。'
+  );
+  if (garminMessage) lines.push(garminMessage);
+  garminStatusEl.textContent = lines.join(' ');
 }
 
-function startStravaConnect() {
-  const clientId = stravaClientIdInput.value.trim();
-  const clientSecret = stravaClientSecretInput.value.trim();
-  if (!/^\d+$/.test(clientId) || !clientSecret) {
-    window.alert('請輸入 Strava 的 Client ID（數字）與 Client Secret。');
-    return;
-  }
-  const state = Math.random().toString(36).slice(2, 12);
-  saveStravaAuth({ clientId, clientSecret, pendingState: state });
-  const params = new URLSearchParams({
-    client_id: clientId,
-    redirect_uri: stravaRedirectUri(),
-    response_type: 'code',
-    approval_prompt: 'auto',
-    scope: 'read,activity:read_all',
-    state,
-  });
-  location.href = `${STRAVA_AUTHORIZE_URL}?${params.toString()}`;
-}
-
-// 用 form-urlencoded 送，屬於 CORS「簡單請求」，不會觸發 preflight
-async function stravaTokenRequest(fields) {
-  const res = await fetch(STRAVA_TOKEN_URL, { method: 'POST', body: new URLSearchParams(fields) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.message || `HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return data;
-}
-
-function applyTokenResponse(auth, data) {
-  auth.accessToken = data.access_token;
-  auth.refreshToken = data.refresh_token || auth.refreshToken;
-  auth.expiresAt = data.expires_at;
-  if (data.athlete) {
-    const name = [data.athlete.firstname, data.athlete.lastname].filter(Boolean).join(' ');
-    if (name) auth.athleteName = name;
-  }
-  delete auth.pendingState;
-  saveStravaAuth(auth);
-}
-
-// Strava 授權完會帶著 ?code=...&state=...&scope=... 回到本頁
-async function handleStravaCallback() {
-  const params = new URLSearchParams(location.search);
-  const code = params.get('code');
-  const error = params.get('error');
-  if (!code && !error) return false;
-
-  history.replaceState(null, '', location.pathname + location.hash); // 立刻清掉網址上的 code
-  setActiveTab('workout');
-
-  const auth = loadStravaAuth();
-  if (error) {
-    stravaMessage = '你取消了 Strava 授權。';
-    return false;
-  }
-  if (!auth.pendingState || params.get('state') !== auth.pendingState) {
-    stravaMessage = '授權狀態不符，請重新按「連結 Strava」。';
-    return false;
-  }
-  if (!(params.get('scope') || '').includes('activity:read')) {
-    stravaMessage = '授權時沒有勾選「查看活動資料」，無法同步，請重新連結並勾選。';
-    return false;
-  }
-  try {
-    const data = await stravaTokenRequest({
-      client_id: auth.clientId,
-      client_secret: auth.clientSecret,
-      code,
-      grant_type: 'authorization_code',
+function importGarminCsv(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const rows = parseCsv(String(reader.result || ''));
+    if (rows.length < 2) {
+      window.alert('檔案裡沒有活動資料。');
+      return;
+    }
+    const headers = rows[0];
+    const cols = {};
+    Object.keys(GARMIN_COLUMNS).forEach((k) => {
+      cols[k] = findColumn(headers, GARMIN_COLUMNS[k]);
     });
-    applyTokenResponse(auth, data);
-    stravaMessage = '連結成功！';
-    return true;
-  } catch (err) {
-    stravaMessage = `連結失敗：${err.message}（請確認 Client Secret 正確）`;
-    return false;
-  }
-}
-
-async function getStravaAccessToken() {
-  const auth = loadStravaAuth();
-  if (!isStravaConnected(auth)) throw new Error('尚未連結 Strava');
-  const now = Math.floor(Date.now() / 1000);
-  if (auth.accessToken && isNum(auth.expiresAt) && auth.expiresAt - 120 > now) return auth.accessToken;
-  const data = await stravaTokenRequest({
-    client_id: auth.clientId,
-    client_secret: auth.clientSecret,
-    grant_type: 'refresh_token',
-    refresh_token: auth.refreshToken,
-  });
-  applyTokenResponse(auth, data);
-  return auth.accessToken;
-}
-
-async function stravaGet(path) {
-  const token = await getStravaAccessToken();
-  const res = await fetch(`${STRAVA_API_BASE}${path}`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!res.ok) {
-    const err = new Error(res.status === 429 ? 'Strava 請求次數超過限制，請 15 分鐘後再試' : `HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return res.json();
-}
-
-// Strava 活動 → App 運動類型。對應規則經使用者確認，同步後仍可在 App 內手動改類型。
-function mapStravaActivity(a) {
-  const sport = a.sport_type || a.type || '';
-  const km = Math.round((a.distance || 0) / 10) / 100; // 公尺 → KM，小數兩位
-  const minutes = Math.round((a.moving_time || 0) / 60);
-  const isRide = STRAVA_RIDE_TYPES.includes(sport) || a.type === 'Ride';
-
-  if (sport === 'VirtualRide' || (isRide && a.trainer)) return { type: 'spinBike', amount: km || null };
-  if (isRide) return { type: 'roadBike', amount: km || null };
-  if (STRAVA_RUN_TYPES.includes(sport) || a.type === 'Run') return { type: 'jogging', amount: km || null };
-  if (sport === 'WeightTraining') return { type: 'kettlebell', amount: null };
-  return { type: 'other', amount: minutes || null };
-}
-
-// 騎乘的機械功（kJ）約等於人體消耗的大卡數，是常用的換算法；其他運動沒有可靠的替代值就回 0 讓使用者補。
-function fallbackCalories(a) {
-  return isNum(a.kilojoules) && a.kilojoules > 0 ? Math.round(a.kilojoules) : 0;
-}
-
-async function syncStrava() {
-  if (stravaSyncing || !isStravaConnected()) return;
-  stravaSyncing = true;
-  stravaMessage = '';
-  renderStravaCard();
-
-  try {
-    const sync = loadStravaSync();
-    // 首次同步：從上個月 1 號（本地時間）開始抓
-    const [py, pm] = prevMonthStr(currentMonthStr()).split('-').map(Number);
-    const firstAfter = Math.floor(new Date(py, pm - 1, 1).getTime() / 1000);
-    const after = sync.lastSyncAt ? sync.lastSyncAt - STRAVA_RESYNC_OVERLAP_SEC : firstAfter;
-    const startedAt = Math.floor(Date.now() / 1000);
-
-    const activities = [];
-    for (let page = 1; page <= 10; page += 1) {
-      const batch = await stravaGet(`/athlete/activities?after=${after}&per_page=100&page=${page}`);
-      if (!Array.isArray(batch)) break;
-      activities.push(...batch);
-      if (batch.length < 100) break;
+    if (cols.date === -1 || cols.type === -1) {
+      window.alert('看不懂這個檔案的欄位，請確認是從 Garmin Connect「活動」頁面匯出的 CSV。');
+      return;
     }
 
+    const parsed = rows.slice(1).map((r) => garminRowToRecord(r, cols)).filter(Boolean);
+    const sync = loadGarminSync();
     const records = loadRecords();
-    const existing = new Set(records.filter((r) => r.stravaId).map((r) => String(r.stravaId)));
-    const ignored = new Set(sync.ignoredIds);
-    const fresh = activities.filter((a) => !existing.has(String(a.id)) && !ignored.has(String(a.id)));
+    const existing = new Set(records.filter((r) => r.garminKey).map((r) => r.garminKey));
+    const ignored = new Set(sync.ignoredKeys);
+    const seen = new Set();
+    const fresh = parsed.filter((p) => {
+      if (existing.has(p.garminKey) || ignored.has(p.garminKey) || seen.has(p.garminKey)) return false;
+      seen.add(p.garminKey);
+      return true;
+    });
+    const skipped = parsed.length - fresh.length;
 
-    let detailBudget = STRAVA_MAX_DETAIL_FETCH;
-    let missingCalories = 0;
+    if (fresh.length === 0) {
+      garminMessage = `檔案中 ${parsed.length} 筆活動都已匯入過（或曾被你刪除），沒有新增。`;
+      renderGarminCard();
+      window.alert(garminMessage);
+      return;
+    }
+    if (!window.confirm(`找到 ${fresh.length} 筆新活動${skipped ? `（另有 ${skipped} 筆已匯入過，會略過）` : ''}，要匯入嗎？`)) return;
+
     const now = new Date().toISOString();
-    for (const a of fresh) {
-      let calories = null;
-      if (detailBudget > 0) {
-        detailBudget -= 1;
-        try {
-          const detail = await stravaGet(`/activities/${a.id}`);
-          if (isNum(detail.calories) && detail.calories > 0) calories = Math.round(detail.calories);
-        } catch (err) {
-          if (err.status === 429) detailBudget = 0; // 撞到限制就不再逐筆查，改用估算
-        }
-      }
-      if (calories === null) calories = fallbackCalories(a);
-      if (!calories) missingCalories += 1;
+    fresh.forEach((p) => {
+      records.push({ id: generateId(), ...p, source: 'garmin', createdAt: now, updatedAt: now });
+    });
+    saveRecords(records);
 
-      const mapped = mapStravaActivity(a);
-      records.push({
-        id: generateId(),
-        date: String(a.start_date_local || a.start_date || '').slice(0, 10),
-        type: mapped.type,
-        amount: mapped.amount,
-        calories,
-        source: 'strava',
-        stravaId: String(a.id),
-        title: typeof a.name === 'string' ? a.name.slice(0, 80) : '',
-        createdAt: now,
-        updatedAt: now,
-      });
-    }
+    const missingCalories = fresh.filter((p) => !p.calories).length;
+    sync.lastImportAt = now;
+    sync.lastResult = `新增 ${fresh.length} 筆`;
+    saveGarminSync(sync);
+    garminMessage = missingCalories ? `其中 ${missingCalories} 筆沒有熱量資料，請在月曆中點選補上。` : '';
 
-    saveRecords(records.filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date)));
-    sync.lastSyncAt = startedAt;
-    sync.lastResult = fresh.length ? `新增 ${fresh.length} 筆` : '沒有新活動';
-    saveStravaSync(sync);
-    stravaMessage = missingCalories ? `其中 ${missingCalories} 筆 Strava 沒有提供熱量，請在月曆中點選補上。` : '';
-  } catch (err) {
-    if (err.status === 400 || err.status === 401) {
-      // refresh token 失效（例如使用者在 Strava 撤銷授權）→ 清掉 token，請使用者重新連結
-      const auth = loadStravaAuth();
-      saveStravaAuth({ clientId: auth.clientId, clientSecret: auth.clientSecret });
-      stravaMessage = 'Strava 授權已失效，請重新連結。';
-    } else {
-      stravaMessage = `同步失敗：${err.message}`;
-    }
-  } finally {
-    stravaSyncing = false;
-    renderAll();
-  }
-}
-
-function disconnectStrava() {
-  if (!window.confirm('要中斷與 Strava 的連結嗎？已同步進來的紀錄會保留。')) return;
-  const auth = loadStravaAuth();
-  saveStravaAuth({ clientId: auth.clientId });
-  stravaMessage = '';
-  renderStravaCard();
-}
-
-function maybeAutoSyncStrava() {
-  if (!isStravaConnected()) return;
-  const sync = loadStravaSync();
-  const now = Math.floor(Date.now() / 1000);
-  if (!sync.lastSyncAt || now - sync.lastSyncAt > STRAVA_AUTO_SYNC_INTERVAL_SEC) syncStrava();
+    // 跳到最新一筆活動所在的月份，方便確認
+    const latest = fresh.map((p) => p.date).sort().pop();
+    selectedDay = null;
+    if (monthOf(latest) !== selectedMonth) setSelectedMonth(monthOf(latest));
+    else renderAll();
+  };
+  reader.onerror = () => window.alert('讀取檔案失敗，請再試一次。');
+  reader.readAsText(file);
 }
 
 // ── 跨月匯出提醒橫幅 ───────────────────────────────────────────
@@ -1696,7 +1600,7 @@ async function buildWorkbookForMonth(month) {
       amount: r.amount === null ? '' : r.amount,
       unit: def.unit,
       calories: r.calories,
-      source: r.source === 'strava' ? 'Strava' : '手動',
+      source: r.source === 'garmin' ? 'Garmin' : '手動',
     });
   });
 
@@ -1853,7 +1757,7 @@ function importBackup(file) {
 function renderAll() {
   renderCalendar();
   renderMonthTotals();
-  renderStravaCard();
+  renderGarminCard();
   renderWeeklyGoal();
   renderSummary();
   renderProfileCard();
@@ -1894,9 +1798,12 @@ async function init() {
   $('cal-next-btn').addEventListener('click', () => setSelectedMonth(shiftMonth(selectedMonth, 1)));
   monthPickers.forEach((p) => p.addEventListener('change', () => setSelectedMonth(p.value || currentMonthStr())));
 
-  stravaConnectBtn.addEventListener('click', startStravaConnect);
-  stravaSyncBtn.addEventListener('click', syncStrava);
-  stravaDisconnectBtn.addEventListener('click', disconnectStrava);
+  $('garmin-import-btn').addEventListener('click', () => garminImportInput.click());
+  garminImportInput.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) importGarminCsv(file);
+    e.target.value = '';
+  });
 
   heightSaveBtn.addEventListener('click', handleProfileSave);
 
@@ -1930,13 +1837,6 @@ async function init() {
 
   checkMonthRollover(); // 只呼叫這一次
   renderAll();
-
-  const justConnected = await handleStravaCallback();
-  if (justConnected) syncStrava();
-  else {
-    renderStravaCard();
-    maybeAutoSyncStrava();
-  }
 }
 
 document.addEventListener('DOMContentLoaded', init);

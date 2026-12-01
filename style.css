@@ -338,11 +338,21 @@ button.primary:hover {
   min-width: 4em;
 }
 
+.steps {
+  margin: 0 0 8px;
+  padding-left: 1.3em;
+  font-size: 0.88rem;
+}
+
+.steps li {
+  margin-bottom: 3px;
+}
+
 .source-badge {
   font-size: 0.7rem;
   font-weight: 700;
-  color: #fc4c02;
-  border: 1px solid #fc4c02;
+  color: #007cc3;
+  border: 1px solid #007cc3;
   border-radius: 4px;
   padding: 0 5px;
 }

@@ -57,7 +57,7 @@
           <p class="error" id="error-calories"></p>
         </div>
 
-        <p class="hint hidden" id="record-source-hint">這筆紀錄來自 Strava，修改後下次同步不會被覆蓋。</p>
+        <p class="hint hidden" id="record-source-hint">這筆紀錄來自 Garmin 匯入，修改後再次匯入也不會被覆蓋。</p>
 
         <div class="form-actions">
           <button type="submit" id="submit-btn">儲存</button>
@@ -82,25 +82,20 @@
       <div id="month-totals"></div>
     </section>
 
-    <section class="card" id="strava-section" data-tab="workout">
-      <h2>Strava 同步</h2>
-      <p class="hint" id="strava-status"></p>
-      <div id="strava-setup">
-        <p class="hint">請先到 strava.com/settings/api 建立 API 應用，將「Authorization Callback Domain」設為此 APP 的網域，再把 Client ID 與 Client Secret 填在下面。金鑰只存在這台裝置，不會放進備份檔。</p>
-        <div class="field">
-          <label for="strava-client-id">Client ID</label>
-          <input type="text" id="strava-client-id" autocomplete="off" inputmode="numeric">
-        </div>
-        <div class="field">
-          <label for="strava-client-secret">Client Secret</label>
-          <input type="password" id="strava-client-secret" autocomplete="off">
-        </div>
-      </div>
+    <section class="card" id="garmin-section" data-tab="workout">
+      <h2>匯入 Garmin 活動</h2>
+      <ol class="steps">
+        <li>用瀏覽器開啟 Garmin Connect 網頁版，進入「活動」→「全部活動」。</li>
+        <li>往下捲動，直到要匯入的日期都出現在列表上（只會匯出畫面上已載入的活動）。</li>
+        <li>按右上角「匯出 CSV」，下載檔案。</li>
+        <li>回到這裡按「選擇 CSV 檔匯入」。</li>
+      </ol>
+      <p class="hint">同一份檔案重複匯入不會產生重複紀錄；匯入後可在月曆中修改或刪除，刪掉的不會再被匯入。距離請在 Garmin 設定為公里。</p>
+      <p class="hint" id="garmin-status"></p>
       <div class="form-actions">
-        <button type="button" class="primary" id="strava-connect-btn">連結 Strava</button>
-        <button type="button" class="primary hidden" id="strava-sync-btn">立即同步</button>
-        <button type="button" class="secondary hidden" id="strava-disconnect-btn">中斷連結</button>
+        <button type="button" class="primary" id="garmin-import-btn">選擇 CSV 檔匯入</button>
       </div>
+      <input type="file" id="garmin-import-input" accept=".csv,text/csv" class="hidden">
     </section>
 
     <section class="card" id="workout-summary-section" data-tab="workout">
